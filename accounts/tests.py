@@ -108,6 +108,6 @@ class QuestLoggerTests(TestCase):
             'quantity': '10',
             'log_date': today.isoformat(),
         })
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 403)
         log.refresh_from_db()
         self.assertEqual(log.quantity, Decimal('4')) # unchanged

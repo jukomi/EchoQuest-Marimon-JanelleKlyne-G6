@@ -1,13 +1,15 @@
 from datetime import timedelta
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Sum
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 
 from .decorators import role_required
 from .forms import RegisterForm, ProfileForm, HabitLogForm
-from .models import User, ActivityType, EmissionFactor, HabitLog
+from .models import User, HabitLog
 
 
 def home(request):
@@ -20,7 +22,8 @@ def register_view(request):
     form = RegisterForm(request.POST or None)
     if request.method == 'POST':
         if form.is_valid():
-            form.save()
+            with transaction.atomic():
+                form.save()
             messages.success(request, 'Account created! You can now log in.')
             return redirect('login')
         messages.error(request, 'Please fix the errors below.')
@@ -36,6 +39,7 @@ def dashboard_redirect(request):
 
 @role_required(User.Role.ADMIN)
 def admin_dashboard(request):
+    # BR-07: Only ADMIN can access administrator console
     all_logs = HabitLog.objects.select_related('user', 'activity_type')
     total_plastic = all_logs.aggregate(total=Sum('plastic_saved_g'))['total'] or 0
     total_co2 = all_logs.aggregate(total=Sum('co2_saved_kg'))['total'] or 0
@@ -54,6 +58,7 @@ def admin_dashboard(request):
 
 @role_required(User.Role.STUDENT)
 def student_dashboard(request):
+    # BR-35: Dashboard totals include only the signed-in student's own logs
     user_logs = request.user.habit_logs.select_related('activity_type')
     total_plastic = user_logs.aggregate(total=Sum('plastic_saved_g'))['total'] or 0
     total_co2 = user_logs.aggregate(total=Sum('co2_saved_kg'))['total'] or 0
@@ -67,8 +72,9 @@ def student_dashboard(request):
     })
 
 
-@login_required
+@role_required(User.Role.STUDENT)
 def log_list_view(request):
+    # BR-14 & BR-35: Students only view their own habit logs
     user_logs = request.user.habit_logs.select_related('activity_type', 'factor')
     total_plastic = user_logs.aggregate(total=Sum('plastic_saved_g'))['total'] or 0
     total_co2 = user_logs.aggregate(total=Sum('co2_saved_kg'))['total'] or 0
@@ -81,68 +87,71 @@ def log_list_view(request):
     })
 
 
-@login_required
+@role_required(User.Role.STUDENT)
 def log_create_view(request):
+    # BR-09 to BR-17: Only STUDENT role can create habit logs; atomic write + PRG redirect
     form = HabitLogForm(request.POST or None, request.FILES or None, user=request.user)
     if request.method == 'POST':
-        if form.is_valid():
-            log = form.save()
-            messages.success(
-                request,
-                f"Logged {log.quantity} {log.activity_type.unit} of {log.activity_type.name}! Saved {log.plastic_saved_g}g plastic and reduced {log.co2_saved_kg}kg CO2."
-            )
-            return redirect('log_list')
+        with transaction.atomic():
+            if form.is_valid():
+                log = form.save()
+                messages.success(
+                    request,
+                    f"Logged {log.quantity} {log.activity_type.unit} of {log.activity_type.name}! Saved {log.plastic_saved_g}g plastic and reduced {log.co2_saved_kg}kg CO2."
+                )
+                return redirect('log_list')
         messages.error(request, 'Please correct the errors in the form.')
     return render(request, 'accounts/log_form.html', {'form': form, 'is_edit': False})
 
 
 @login_required
 def log_detail_view(request, pk):
+    # BR-14: Student can view only their own log; Admin may inspect any log; 403 otherwise
     log = get_object_or_404(HabitLog.objects.select_related('activity_type', 'factor', 'user'), pk=pk)
     if log.user != request.user and request.user.role != User.Role.ADMIN:
-        messages.error(request, "You do not have permission to view this log.")
-        return redirect('log_list')
+        raise PermissionDenied("You do not have permission to view this habit log.")
     can_edit = (log.user == request.user) and (log.log_date >= timezone.localdate() - timedelta(days=7))
     return render(request, 'accounts/log_detail.html', {'log': log, 'can_edit': can_edit})
 
 
-@login_required
+@role_required(User.Role.STUDENT)
 def log_update_view(request, pk):
+    # BR-14 & BR-21: Student can edit only their own log within 7 days; POST only for mutation
     log = get_object_or_404(HabitLog, pk=pk)
     if log.user != request.user:
-        messages.error(request, "You can only edit your own habit logs.")
-        return redirect('log_list')
+        raise PermissionDenied("You can only edit your own habit logs.")
     if log.log_date < timezone.localdate() - timedelta(days=7):
         messages.error(request, "Logs older than 7 days can no longer be edited.")
         return redirect('log_detail', pk=pk)
 
     form = HabitLogForm(request.POST or None, request.FILES or None, instance=log, user=request.user)
     if request.method == 'POST':
-        if form.is_valid():
-            log = form.save()
-            messages.success(request, f"Updated log for {log.activity_type.name}. New savings: {log.plastic_saved_g}g plastic, {log.co2_saved_kg}kg CO2.")
-            return redirect('log_detail', pk=pk)
+        with transaction.atomic():
+            if form.is_valid():
+                log = form.save()
+                messages.success(request, f"Updated log for {log.activity_type.name}. New savings: {log.plastic_saved_g}g plastic, {log.co2_saved_kg}kg CO2.")
+                return redirect('log_detail', pk=pk)
         messages.error(request, 'Please fix the errors below.')
     return render(request, 'accounts/log_form.html', {'form': form, 'is_edit': True, 'log': log})
 
 
-@login_required
+@role_required(User.Role.STUDENT)
 def log_delete_view(request, pk):
+    # BR-14: Student can delete only their own log within 7 days; confirmation on GET, delete on POST
     log = get_object_or_404(HabitLog, pk=pk)
     if log.user != request.user:
-        messages.error(request, "You can only delete your own habit logs.")
-        return redirect('log_list')
+        raise PermissionDenied("You can only delete your own habit logs.")
     if log.log_date < timezone.localdate() - timedelta(days=7):
         messages.error(request, "Logs older than 7 days can no longer be deleted.")
         return redirect('log_detail', pk=pk)
 
     if request.method == 'POST':
-        activity_name = log.activity_type.name
-        log.delete()
+        with transaction.atomic():
+            activity_name = log.activity_type.name
+            log.delete()
         messages.success(request, f"Habit log for {activity_name} was deleted.")
         return redirect('log_list')
     return render(request, 'accounts/log_confirm_delete.html', {'log': log})
-
 
 
 @login_required
@@ -155,7 +164,8 @@ def profile_edit(request):
     form = ProfileForm(request.POST or None, request.FILES or None, instance=request.user)
     if request.method == 'POST':
         if form.is_valid():
-            form.save()
+            with transaction.atomic():
+                form.save()
             messages.success(request, 'Profile updated.')
             return redirect('profile')
         messages.error(request, 'Please fix the errors below.')
