@@ -7,6 +7,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.db.models import Sum, Q
 from django.utils import timezone
 from .models import User, ActivityType, EmissionFactor, HabitLog
+from .validators import validate_jpg_png_image
 
 MAX_FAILED = 5
 LOCK_MINUTES = 15
@@ -109,6 +110,10 @@ class ProfileForm(StyledFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.style_fields()
 
+    def clean_profile_photo(self):
+        # BR-15 / ISS-01: enforce JPG/PNG format and 5 MB limit on uploaded photos
+        return validate_jpg_png_image(self.cleaned_data.get('profile_photo'))
+
 
 class HabitLogForm(StyledFormMixin, forms.ModelForm):
     class Meta:
@@ -131,12 +136,14 @@ class HabitLogForm(StyledFormMixin, forms.ModelForm):
     def clean_quantity(self):
         qty = self.cleaned_data.get('quantity')
         activity = self.cleaned_data.get('activity_type')
+        # BR-10: quantity must be > 0; sachets must be whole numbers
         if qty is not None and qty <= 0:
             raise forms.ValidationError('Quantity must be greater than zero.')
         if activity and qty is not None:
             if activity.category == ActivityType.Category.SACHET:
                 if qty % 1 != 0:
                     raise forms.ValidationError('Sachet quantities must be whole numbers (pieces).')
+            # BR-11: single log cannot exceed activity max_quantity_per_log
             if qty > activity.max_quantity_per_log:
                 raise forms.ValidationError(
                     f"Maximum allowed for {activity.name} per log is {activity.max_quantity_per_log} {activity.unit}."
@@ -144,6 +151,7 @@ class HabitLogForm(StyledFormMixin, forms.ModelForm):
         return qty
 
     def clean_log_date(self):
+        # BR-13: date cannot be in the future or more than 7 days in the past
         log_date = self.cleaned_data.get('log_date')
         if log_date:
             today = timezone.localdate()
@@ -154,11 +162,22 @@ class HabitLogForm(StyledFormMixin, forms.ModelForm):
         return log_date
 
     def clean_proof_image(self):
-        image = self.cleaned_data.get('proof_image')
-        if image:
-            if image.size > 5 * 1024 * 1024:
-                raise forms.ValidationError('Proof photo size must be 5 MB or less.')
-        return image
+        # BR-15 / ISS-01: optional proof photo must be JPG or PNG and <= 5 MB
+        return validate_jpg_png_image(self.cleaned_data.get('proof_image'))
+
+    def _get_effective_factor(self, activity, log_date):
+        # BR-17 & BR-18: resolve emission factor belonging to same activity effective on log_date
+        factor = EmissionFactor.objects.filter(
+            activity_type=activity,
+            effective_from__lte=log_date
+        ).filter(
+            Q(effective_to__isnull=True) | Q(effective_to__gte=log_date)
+        ).order_by('-effective_from').first()
+        if not factor:
+            factor = EmissionFactor.objects.filter(
+                activity_type=activity
+            ).order_by('-effective_from').first()
+        return factor
 
     def clean(self):
         cleaned = super().clean()
@@ -166,6 +185,15 @@ class HabitLogForm(StyledFormMixin, forms.ModelForm):
         qty = cleaned.get('quantity')
         log_date = cleaned.get('log_date')
 
+        if activity and log_date:
+            factor = self._get_effective_factor(activity, log_date)
+            if not factor:
+                raise forms.ValidationError(
+                    f"No emission factor is configured for {activity.name}. Please contact an administrator."
+                )
+            self._resolved_factor = factor
+
+        # BR-12: daily total per student per activity cannot exceed max_quantity_per_day
         if activity and qty and log_date and self.user:
             existing_logs = HabitLog.objects.filter(
                 user=self.user,
@@ -187,23 +215,14 @@ class HabitLogForm(StyledFormMixin, forms.ModelForm):
         if self.user and not log.user_id:
             log.user = self.user
 
-        factor = EmissionFactor.objects.filter(
-            activity_type=log.activity_type,
-            effective_from__lte=log.log_date
-        ).filter(
-            Q(effective_to__isnull=True) | Q(effective_to__gte=log.log_date)
-        ).order_by('-effective_from').first()
+        factor = getattr(self, '_resolved_factor', None) or self._get_effective_factor(
+            log.activity_type, log.log_date
+        )
 
-        if not factor:
-            factor = EmissionFactor.objects.filter(activity_type=log.activity_type).order_by('-effective_from').first()
-
+        # BR-17 & BR-21: store computed savings rounded to 3 decimals
         log.factor = factor
-        if factor:
-            log.co2_saved_kg = round(log.quantity * factor.co2_saved_per_unit_kg, 3)
-            log.plastic_saved_g = round(log.quantity * factor.plastic_saved_per_unit_g, 3)
-        else:
-            log.co2_saved_kg = Decimal('0.000')
-            log.plastic_saved_g = Decimal('0.000')
+        log.co2_saved_kg = round(log.quantity * factor.co2_saved_per_unit_kg, 3)
+        log.plastic_saved_g = round(log.quantity * factor.plastic_saved_per_unit_g, 3)
 
         if commit:
             log.save()
