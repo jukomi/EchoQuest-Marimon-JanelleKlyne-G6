@@ -1,5 +1,6 @@
 import datetime
 from django.core.management.base import BaseCommand
+from django.db import transaction
 from accounts.models import ActivityType, EmissionFactor
 
 
@@ -82,21 +83,22 @@ class Command(BaseCommand):
 
         today = datetime.date(2026, 1, 1)
 
-        for item in activities:
-            factor_data = item.pop('factor')
-            activity, created = ActivityType.objects.update_or_create(
-                code=item['code'],
-                defaults=item
-            )
-            factor, f_created = EmissionFactor.objects.update_or_create(
-                activity_type=activity,
-                effective_from=today,
-                defaults={
-                    'co2_saved_per_unit_kg': factor_data['co2_saved_per_unit_kg'],
-                    'plastic_saved_per_unit_g': factor_data['plastic_saved_per_unit_g'],
-                    'source_reference': factor_data['source_reference'],
-                    'effective_to': None,
-                }
-            )
-            status_text = 'Created' if created else 'Updated'
-            self.stdout.write(self.style.SUCCESS(f"{status_text} activity: {activity.name}"))
+        with transaction.atomic():
+            for item in activities:
+                factor_data = item.pop('factor')
+                activity, created = ActivityType.objects.update_or_create(
+                    code=item['code'],
+                    defaults=item
+                )
+                EmissionFactor.objects.update_or_create(
+                    activity_type=activity,
+                    effective_from=today,
+                    defaults={
+                        'co2_saved_per_unit_kg': factor_data['co2_saved_per_unit_kg'],
+                        'plastic_saved_per_unit_g': factor_data['plastic_saved_per_unit_g'],
+                        'source_reference': factor_data['source_reference'],
+                        'effective_to': None,
+                    }
+                )
+                status_text = 'Created' if created else 'Updated'
+                self.stdout.write(self.style.SUCCESS(f"{status_text} activity: {activity.name}"))
