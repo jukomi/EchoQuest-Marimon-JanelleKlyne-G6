@@ -66,17 +66,17 @@ class Command(BaseCommand):
                 }
             },
             {
-                'code': 'LRT_MRT',
-                'name': 'LRT / MRT Rapid Transit',
+                'code': 'BRT',
+                'name': 'Cebu BRT (Bus Rapid Transit)',
                 'category': ActivityType.Category.TRANSPORT,
                 'unit': ActivityType.Unit.KM,
                 'max_quantity_per_log': 100.0,
                 'max_quantity_per_day': 200.0,
-                'description': 'Electric rail transit avoiding fossil-fuel street congestion.',
+                'description': 'Dedicated-lane Cebu Bus Rapid Transit commute avoiding private car congestion.',
                 'factor': {
-                    'co2_saved_per_unit_kg': 0.12500,
+                    'co2_saved_per_unit_kg': 0.11500,
                     'plastic_saved_per_unit_g': 0.0,
-                    'source_reference': 'DOTr Metro Rail Transit Clean Energy Benchmark (2023)',
+                    'source_reference': 'DOTr Cebu Bus Rapid Transit (BRT) Clean Mobility Benchmark',
                 }
             },
         ]
