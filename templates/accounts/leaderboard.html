@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block title %}Community Leaderboard – EchoQuest{% endblock %}
+{% block content %}
+<div class="eq-page-header">
+  <div>
+    <div class="eq-page-eyebrow">CIT-U Campus Rankings</div>
+    <h2 class="eq-page-title">Community Leaderboard</h2>
+    <p class="text-muted small mb-0">Opted-in students ranked by total impact. Only display names and totals are shown.</p>
+  </div>
+  <div class="btn-group" role="group" aria-label="Leaderboard metric">
+    <a href="{% url 'leaderboard' %}?metric=plastic" class="btn btn-sm px-3 {% if metric == 'plastic' %}btn-eq-primary{% else %}btn-eq-outline{% endif %}">
+      Plastic Saved (g)
+    </a>
+    <a href="{% url 'leaderboard' %}?metric=co2" class="btn btn-sm px-3 {% if metric == 'co2' %}btn-eq-primary{% else %}btn-eq-outline{% endif %}">
+      CO₂ Reduced (kg)
+    </a>
+  </div>
+</div>
+
+<div class="eq-panel mb-5">
+  <div class="eq-panel-header">
+    <h5 class="eq-panel-title">
+      {% if metric == 'plastic' %}Top Plastic Savers{% else %}Top Carbon Reducers{% endif %}
+    </h5>
+    <a href="{% url 'profile_edit' %}" class="eq-auth-link small">Privacy settings</a>
+  </div>
+
+  {% if ranked %}
+    <div class="table-responsive">
+      <table class="table table-hover eq-table">
+        <thead>
+          <tr>
+            <th style="width: 80px;">Rank</th>
+            <th>Student</th>
+            <th>School</th>
+            <th class="text-end">Plastic Saved</th>
+            <th class="text-end">CO₂ Reduced</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in ranked %}
+            <tr {% if row.is_me %}style="background-color: var(--eq-primary-soft);"{% endif %}>
+              <td class="fw-bold">#{{ row.rank }}</td>
+              <td>
+                <span class="fw-semibold">{{ row.display_name }}</span>
+                {% if row.is_me %}
+                  <span class="eq-pill eq-pill-sachet ms-2">You</span>
+                {% endif %}
+              </td>
+              <td class="text-muted">{{ row.school }}</td>
+              <td class="text-end {% if metric == 'plastic' %}eq-metric-pos{% else %}text-muted{% endif %}">
+                {{ row.total_plastic|floatformat:1 }} g
+              </td>
+              <td class="text-end {% if metric == 'co2' %}eq-metric-pos{% else %}text-muted{% endif %}">
+                {{ row.total_co2|floatformat:2 }} kg
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="eq-empty-state">
+      <div class="eq-empty-icon"><i class="bi bi-trophy"></i></div>
+      <h6 class="fw-semibold mb-1">No opted-in students yet</h6>
+      <p class="text-muted small mb-0">Enable "Show on leaderboard" in your profile to appear in campus rankings.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

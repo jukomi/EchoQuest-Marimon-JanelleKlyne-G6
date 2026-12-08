@@ -1,84 +1,314 @@
 {% extends 'base.html' %}
-{% block title %}Student Dashboard - EchoQuest{% endblock %}
+{% load static %}
+{% block title %}Dashboard – EchoQuest{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
   <div>
-    <h2 class="mb-1">Kumusta, {{ user.display_name }}! 👋</h2>
-    <p class="text-muted mb-0">Track your sachet-free and low-carbon commute habits across the CIT-U campus.</p>
+    <h2 class="eq-page-title mb-0">Dashboard</h2>
+    <span class="small text-muted">Kumusta, {{ user.display_name }}</span>
   </div>
-  <a href="{% url 'log_create' %}" class="btn btn-success btn-lg shadow-sm">+ Log New Habit</a>
+  <div class="d-flex align-items-center gap-2">
+    <div class="btn-group" role="group" aria-label="Date range filter">
+      <a href="{% url 'student_dashboard' %}?range=7d" class="btn btn-sm px-3 {% if range_param == '7d' %}btn-eq-primary{% else %}btn-eq-outline{% endif %}">7d</a>
+      <a href="{% url 'student_dashboard' %}?range=30d" class="btn btn-sm px-3 {% if range_param == '30d' %}btn-eq-primary{% else %}btn-eq-outline{% endif %}">30d</a>
+      <a href="{% url 'student_dashboard' %}?range=all" class="btn btn-sm px-3 {% if range_param == 'all' %}btn-eq-primary{% else %}btn-eq-outline{% endif %}">All</a>
+    </div>
+    <a href="{% url 'log_create' %}" class="btn btn-eq-primary btn-sm px-3">
+      <i class="bi bi-plus-lg me-1"></i>Log Habit
+    </a>
+  </div>
 </div>
 
 <div class="row g-3 mb-4">
-  <div class="col-md-4">
-    <div class="card p-3 border-0 shadow-sm text-center" style="background:#eafaf1">
-      <h6 class="text-success text-uppercase fw-bold mb-1">Plastic Saved</h6>
-      <h2 class="text-success mb-0">{{ total_plastic|floatformat:1 }} <small class="fs-6">g</small></h2>
-      <small class="text-muted">Avoided single-use tingi packets</small>
-    </div>
-  </div>
-  <div class="col-md-4">
-    <div class="card p-3 border-0 shadow-sm text-center" style="background:#e8f4fd">
-      <h6 class="text-primary text-uppercase fw-bold mb-1">CO₂ Reduced</h6>
-      <h2 class="text-primary mb-0">{{ total_co2|floatformat:2 }} <small class="fs-6">kg</small></h2>
-      <small class="text-muted">By choosing public transit over private cars</small>
-    </div>
-  </div>
-  <div class="col-md-4">
-    <div class="card p-3 border-0 shadow-sm text-center" style="background:#fef9e7">
-      <h6 class="text-warning text-uppercase fw-bold mb-1">Total Eco-Logs</h6>
-      <h2 class="text-dark mb-0">{{ total_logs }}</h2>
-      <small class="text-muted">Recorded eco-actions</small>
-    </div>
-  </div>
-</div>
+  <!-- Left Main Column (8 cols) -->
+  <div class="col-lg-8 d-flex flex-column gap-3">
+    <!-- Top Bento Card: 7-Day Impact Chart + Right Metric Stack -->
+    <div class="eq-stat-card p-4">
+      <div class="row g-4 align-items-stretch">
+        <div class="col-md-8 d-flex flex-column justify-content-between">
+          <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+              <div class="eq-stat-value mb-0" style="font-size: 1.75rem;">
+                {{ total_plastic|floatformat:1 }}<span class="eq-stat-unit">g</span>
+              </div>
+              <div class="small text-muted">Impact overview · {% if range_param == '7d' %}Last 7 days{% elif range_param == '30d' %}Last 30 days{% else %}All time{% endif %}</div>
+            </div>
+            <span class="eq-pill eq-pill-sachet">{{ range_param|upper }}</span>
+          </div>
+          <div style="height: 190px; position: relative;">
+            <canvas id="eqImpactChart"></canvas>
+          </div>
+        </div>
 
-<div class="card shadow-sm border-0 mb-4">
-  <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
-    <h5 class="mb-0 fw-bold">Recent Habit Logs</h5>
-    <a href="{% url 'log_list' %}" class="btn btn-sm btn-outline-success">View All Logs</a>
+        <div class="col-md-4 d-flex flex-column justify-content-between border-start-md ps-md-4" style="border-color: var(--eq-border);">
+          <div class="py-1">
+            <div class="small text-muted">Plastic saved</div>
+            <div class="fw-bold fs-4" style="font-variant-numeric: tabular-nums;">{{ total_plastic|floatformat:1 }} <span class="small fw-normal text-muted">g</span></div>
+          </div>
+          <div class="py-1">
+            <div class="small text-muted">CO₂ reduced</div>
+            <div class="fw-bold fs-4" style="font-variant-numeric: tabular-nums;">{{ total_co2|floatformat:2 }} <span class="small fw-normal text-muted">kg</span></div>
+          </div>
+          <div class="py-1">
+            <div class="small text-muted">Total eco-logs</div>
+            <div class="fw-bold fs-4" style="font-variant-numeric: tabular-nums;">{{ total_logs }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Middle Bento Card: Active Bayanihan Quest Progress -->
+    <div class="eq-stat-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <div>
+          <div class="fw-semibold">{% if featured_quest %}{{ featured_quest.quest.title }}{% else %}Bayanihan Campus Quest{% endif %}</div>
+          <div class="small text-muted">Collective campus progress</div>
+        </div>
+        <a href="{% url 'quests_list' %}" class="eq-auth-link small">All quests <i class="bi bi-arrow-right ms-1"></i></a>
+      </div>
+      {% if featured_quest %}
+        <div class="eq-progress-track my-3">
+          <div class="eq-progress-fill" style="width: {{ featured_quest.pct }}%;"></div>
+        </div>
+        <div class="d-flex justify-content-between small text-muted">
+          <span>
+            <strong class="text-body">
+              {% if featured_quest.quest.target_metric == 'PLASTIC_G' %}
+                {{ featured_quest.current|floatformat:1 }} g
+              {% else %}
+                {{ featured_quest.current|floatformat:2 }} kg
+              {% endif %}
+            </strong>
+            ({{ featured_quest.pct }}%)
+          </span>
+          <span>
+            Target:
+            {% if featured_quest.quest.target_metric == 'PLASTIC_G' %}
+              {{ featured_quest.quest.target_value|floatformat:0 }} g
+            {% else %}
+              {{ featured_quest.quest.target_value|floatformat:1 }} kg
+            {% endif %}
+          </span>
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No active quests right now.</p>
+      {% endif %}
+    </div>
+
+    <!-- Bottom Bento Card: Habit Breakdown + 2nd Chart.js Doughnut Chart -->
+    <div class="eq-stat-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <div class="fw-semibold">Activity breakdown</div>
+          <div class="small text-muted">Logs by habit type ({% if range_param == '7d' %}7d{% elif range_param == '30d' %}30d{% else %}All time{% endif %})</div>
+        </div>
+        <span class="small text-muted">{{ total_logs }} total</span>
+      </div>
+      <div class="row g-4 align-items-center">
+        <div class="col-md-5">
+          {% if activity_counts %}
+            <div style="height: 160px; position: relative;">
+              <canvas id="eqActivityChart"></canvas>
+            </div>
+          {% else %}
+            <div class="text-center py-4 small text-muted">No data for this period.</div>
+          {% endif %}
+        </div>
+        <div class="col-md-7 d-flex flex-column gap-3">
+          <div>
+            <div class="d-flex justify-content-between small mb-1">
+              <span class="fw-medium">Single-use Sachets Avoided</span>
+              <span class="text-muted">{{ sachet_count }} logs · {{ sachet_pct }}%</span>
+            </div>
+            <div class="eq-progress-track">
+              <div class="eq-progress-fill" style="width: {{ sachet_pct }}%; background-color: #283618;"></div>
+            </div>
+          </div>
+          <div>
+            <div class="d-flex justify-content-between small mb-1">
+              <span class="fw-medium">Public Transit Commutes</span>
+              <span class="text-muted">{{ transport_count }} logs · {{ transport_pct }}%</span>
+            </div>
+            <div class="eq-progress-track">
+              <div class="eq-progress-fill" style="width: {{ transport_pct }}%; background-color: #84a94c;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
-  <div class="card-body p-0">
-    {% if recent_logs %}
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>Date</th>
-              <th>Habit / Commute</th>
-              <th>Quantity</th>
-              <th>Plastic Saved</th>
-              <th>CO₂ Reduced</th>
-              <th class="text-end">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for log in recent_logs %}
-              <tr>
-                <td>{{ log.log_date|date:"M d, Y" }}</td>
-                <td>
-                  <span class="badge {% if log.activity_type.category == 'SACHET' %}bg-success{% else %}bg-primary{% endif %} me-1">
-                    {{ log.activity_type.get_category_display }}
-                  </span>
-                  <strong>{{ log.activity_type.name }}</strong>
-                </td>
-                <td>{{ log.quantity }} {{ log.activity_type.get_unit_display }}</td>
-                <td><span class="text-success fw-semibold">+{{ log.plastic_saved_g }} g</span></td>
-                <td><span class="text-primary fw-semibold">+{{ log.co2_saved_kg }} kg</span></td>
-                <td class="text-end">
-                  <a href="{% url 'log_detail' log.pk %}" class="btn btn-sm btn-outline-secondary">View</a>
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+
+  <!-- Right Column (4 cols): Eco Pass + Quick Actions + Recent History -->
+  <div class="col-lg-4 d-flex flex-column gap-3">
+    <!-- Eco Pass & Quick Actions -->
+    <div class="eq-stat-card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <span class="fw-semibold small">Eco Pass</span>
+        <a href="{% url 'profile' %}" class="eq-auth-link small">Profile</a>
       </div>
-    {% else %}
-      <div class="text-center py-5">
-        <p class="text-muted mb-3">You haven't logged any eco-habits yet!</p>
-        <a href="{% url 'log_create' %}" class="btn btn-success">Log Your First Habit</a>
+
+      <div class="eq-eco-pass mb-3">
+        <div class="d-flex justify-content-between align-items-center">
+          <img src="{% static 'img/logo-light.png' %}" alt="EchoQuest" style="height: 20px; width: auto;">
+          <span class="small" style="color: #b5d976; font-weight: 600;">STUDENT</span>
+        </div>
+        <div>
+          <div class="fw-bold fs-6">{{ user.display_name }}</div>
+          <div class="small" style="color: rgba(248, 250, 252, 0.72);">{{ user.school }}</div>
+        </div>
       </div>
-    {% endif %}
+
+      <div class="eq-quick-grid">
+        <a href="{% url 'log_create' %}" class="eq-quick-btn">
+          <i class="bi bi-plus-circle"></i>
+          <span>Log</span>
+        </a>
+        <a href="{% url 'quests_list' %}" class="eq-quick-btn">
+          <i class="bi bi-flag"></i>
+          <span>Quests</span>
+        </a>
+        <a href="{% url 'leaderboard' %}" class="eq-quick-btn">
+          <i class="bi bi-trophy"></i>
+          <span>Rank</span>
+        </a>
+        <a href="{% url 'profile' %}" class="eq-quick-btn">
+          <i class="bi bi-person"></i>
+          <span>Profile</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Recent Habit History -->
+    <div class="eq-stat-card p-3 flex-grow-1">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="fw-semibold small">Recent habit history</span>
+        <a href="{% url 'log_list' %}" class="eq-auth-link small">View all</a>
+      </div>
+
+      {% if recent_logs %}
+        <div>
+          {% for log in recent_logs %}
+            <a href="{% url 'log_detail' log.pk %}" class="eq-history-item">
+              <div class="d-flex align-items-center gap-2 min-w-0">
+                <span class="eq-history-icon">
+                  {% if log.activity_type.category == 'SACHET' %}
+                    <i class="bi bi-recycle"></i>
+                  {% else %}
+                    <i class="bi bi-bus-front"></i>
+                  {% endif %}
+                </span>
+                <div class="min-w-0">
+                  <div class="fw-semibold small text-truncate">{{ log.activity_type.name }}</div>
+                  <div class="text-muted" style="font-size: 0.74rem;">{{ log.log_date|date:"M d, Y" }}</div>
+                </div>
+              </div>
+              <div class="text-end flex-shrink-0">
+                <div class="small eq-metric-pos">
+                  {% if log.plastic_saved_g > 0 %}+{{ log.plastic_saved_g }}g{% else %}+{{ log.co2_saved_kg }}kg{% endif %}
+                </div>
+                <div class="text-muted" style="font-size: 0.72rem;">{{ log.quantity }} {{ log.activity_type.get_unit_display }}</div>
+              </div>
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-center py-4">
+          <p class="small text-muted mb-2">No logs yet.</p>
+          <a href="{% url 'log_create' %}" class="btn btn-eq-primary btn-sm px-3">Log First Habit</a>
+        </div>
+      {% endif %}
+    </div>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+{{ chart_labels|json_script:"eq-chart-labels" }}
+{{ chart_plastic|json_script:"eq-chart-plastic" }}
+{{ chart_co2|json_script:"eq-chart-co2" }}
+{{ activity_labels|json_script:"eq-act-labels" }}
+{{ activity_counts|json_script:"eq-act-counts" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  (function () {
+    var isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+    var gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
+    var tickColor = isDark ? '#9ca899' : '#64748b';
+
+    var ctx = document.getElementById('eqImpactChart');
+    if (ctx) {
+      var labels = JSON.parse(document.getElementById('eq-chart-labels').textContent);
+      var plasticData = JSON.parse(document.getElementById('eq-chart-plastic').textContent);
+      var co2Data = JSON.parse(document.getElementById('eq-chart-co2').textContent);
+
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Plastic (g)',
+              data: plasticData,
+              backgroundColor: isDark ? '#84a94c' : '#6b8f38',
+              borderRadius: 6,
+              maxBarThickness: 26,
+            },
+            {
+              label: 'CO₂ (kg)',
+              data: co2Data,
+              backgroundColor: isDark ? '#b5d976' : '#283618',
+              borderRadius: 6,
+              maxBarThickness: 26,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'top',
+              align: 'end',
+              labels: { boxWidth: 10, usePointStyle: true, color: tickColor, font: { size: 11 } }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 11 } } },
+            y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    var actCtx = document.getElementById('eqActivityChart');
+    if (actCtx) {
+      var actLabels = JSON.parse(document.getElementById('eq-act-labels').textContent);
+      var actCounts = JSON.parse(document.getElementById('eq-act-counts').textContent);
+      if (actCounts.length > 0) {
+        new Chart(actCtx, {
+          type: 'doughnut',
+          data: {
+            labels: actLabels,
+            datasets: [{
+              data: actCounts,
+              backgroundColor: ['#283618', '#6b8f38', '#9ec165', '#4b682c', '#b5d976'],
+              borderWidth: 0,
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '66%',
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { boxWidth: 10, usePointStyle: true, color: tickColor, font: { size: 11 } }
+              }
+            }
+          }
+        });
+      }
+    }
+  })();
+</script>
 {% endblock %}

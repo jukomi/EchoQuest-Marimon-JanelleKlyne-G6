@@ -1,19 +1,144 @@
 {% extends 'base.html' %}
-{% block title %}Profile{% endblock %}
+{% block title %}Profile – EchoQuest{% endblock %}
 {% block content %}
-<div class="card mx-auto" style="max-width:500px"><div class="card-body">
-  <h3>My Profile</h3>
-  {% if profile_user.profile_photo %}
-    <img src="{{ profile_user.profile_photo.url }}" class="rounded-circle mb-3" width="120" height="120" style="object-fit:cover">
+<div class="eq-page-header">
+  <h2 class="eq-page-title mb-0">Profile</h2>
+  {% if profile_user.role == 'STUDENT' %}
+    <a href="{% url 'log_create' %}" class="btn btn-eq-primary btn-sm px-3">
+      <i class="bi bi-plus-lg me-1"></i>Log Habit
+    </a>
   {% endif %}
-  <p><strong>Full name:</strong> {{ profile_user.full_name }}</p>
-  <p><strong>Display name:</strong> {{ profile_user.display_name }}</p>
-  <p><strong>Email:</strong> {{ profile_user.email }}</p>
-  <p><strong>School:</strong> {{ profile_user.school }}</p>
-  <p><strong>Role:</strong> {{ profile_user.get_role_display }}</p>
-  <p><strong>Show on leaderboard:</strong> {{ profile_user.show_on_leaderboard|yesno:"Yes,No" }}</p>
-  <h6 class="mt-3">Badges</h6>
-  <p class="text-muted">Earned badges will appear here in a later phase.</p>
-  <a href="{% url 'profile_edit' %}" class="btn btn-success">Edit Profile</a>
-</div></div>
+</div>
+
+<div class="row g-4 mb-5">
+  <!-- Left Identity Card (#283618) -->
+  <div class="col-lg-4">
+    <div class="eq-profile-hero">
+      <div>
+        <div class="d-flex justify-content-end mb-2">
+          <a href="{% url 'profile_edit' %}" class="eq-profile-edit-link">
+            <i class="bi bi-pencil-square"></i><span>Edit</span>
+          </a>
+        </div>
+
+        <div class="text-center mb-3">
+          {% if profile_user.profile_photo %}
+            <img src="{{ profile_user.profile_photo.url }}" alt="{{ profile_user.display_name }}" class="eq-avatar-circle mb-2">
+          {% else %}
+            <div class="eq-avatar-circle mb-2">{{ profile_user.display_name|slice:":2"|upper }}</div>
+          {% endif %}
+          <h5 class="fw-bold mb-0 text-white">{{ profile_user.full_name }}</h5>
+          <div class="small" style="color: rgba(248, 250, 252, 0.72);">@{{ profile_user.display_name }}</div>
+        </div>
+
+        <div class="eq-profile-divider"></div>
+
+        <ul class="eq-profile-meta">
+          <li>
+            <i class="bi bi-building"></i>
+            <span>{{ profile_user.school }}</span>
+          </li>
+          <li>
+            <i class="bi bi-envelope"></i>
+            <span class="text-break">{{ profile_user.email }}</span>
+          </li>
+          <li>
+            <i class="bi bi-person-badge"></i>
+            <span>{{ profile_user.get_role_display }}</span>
+          </li>
+          <li>
+            <i class="bi bi-trophy"></i>
+            <span>Leaderboard: {% if profile_user.show_on_leaderboard %}Visible{% else %}Hidden{% endif %}</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="mt-4">
+        <a href="{% url 'password_change' %}" class="eq-profile-pw-btn d-block">
+          <i class="bi bi-key me-1"></i>Change Password
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: 2 Clean Stat Cards + Recent Logs -->
+  <div class="col-lg-8 d-flex flex-column gap-4">
+    <div class="row g-3">
+      <div class="col-sm-6">
+        <div class="eq-stat-card">
+          <div class="eq-stat-top">
+            <span class="eq-stat-label">Plastic Saved</span>
+            <span class="eq-stat-icon"><i class="bi bi-recycle"></i></span>
+          </div>
+          <div class="eq-stat-value">{{ total_plastic|floatformat:1 }}<span class="eq-stat-unit">g</span></div>
+          <div class="eq-stat-sub">{{ sachet_logs_count }} sachet log{{ sachet_logs_count|pluralize }}</div>
+        </div>
+      </div>
+      <div class="col-sm-6">
+        <div class="eq-stat-card">
+          <div class="eq-stat-top">
+            <span class="eq-stat-label">CO₂ Reduced</span>
+            <span class="eq-stat-icon"><i class="bi bi-cloud-check"></i></span>
+          </div>
+          <div class="eq-stat-value">{{ total_co2|floatformat:2 }}<span class="eq-stat-unit">kg</span></div>
+          <div class="eq-stat-sub">{{ transport_logs_count }} transit log{{ transport_logs_count|pluralize }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="eq-stat-card">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="eq-stat-label">Earned Badges</span>
+        <span class="small text-muted">{{ earned_badges|length }} unlocked</span>
+      </div>
+      {% if earned_badges %}
+        <div class="d-flex flex-wrap gap-2">
+          {% for ub in earned_badges %}
+            <span class="eq-pill eq-pill-sachet py-1 px-3" title="{{ ub.badge.description }}">
+              <i class="bi {{ ub.badge.icon }} me-1"></i>{{ ub.badge.name }}
+            </span>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="small text-muted">Log eco-habits or complete quests to unlock milestone badges.</div>
+      {% endif %}
+    </div>
+
+    <div class="eq-panel flex-grow-1">
+      <div class="eq-panel-header">
+        <h5 class="eq-panel-title">Recent Habit Logs</h5>
+        <a href="{% url 'log_list' %}" class="eq-auth-link small">View all <i class="bi bi-arrow-right ms-1"></i></a>
+      </div>
+
+      {% if recent_logs %}
+        {% for log in recent_logs %}
+          <div class="eq-log-row">
+            <div class="d-flex align-items-center gap-3 flex-wrap">
+              <span class="text-muted small" style="min-width: 82px;">{{ log.log_date|date:"M d, Y" }}</span>
+              <span class="eq-pill {% if log.activity_type.category == 'SACHET' %}eq-pill-sachet{% else %}eq-pill-transport{% endif %}">
+                {{ log.activity_type.get_category_display }}
+              </span>
+              <span class="fw-semibold">{{ log.activity_type.name }}</span>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+              <span class="small eq-metric-pos">
+                {% if log.plastic_saved_g > 0 %}+{{ log.plastic_saved_g }} g{% endif %}
+                {% if log.plastic_saved_g > 0 and log.co2_saved_kg > 0 %} · {% endif %}
+                {% if log.co2_saved_kg > 0 %}+{{ log.co2_saved_kg }} kg CO₂{% endif %}
+              </span>
+              <a href="{% url 'log_detail' log.pk %}" class="btn btn-eq-outline btn-sm px-2 py-1">View</a>
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="eq-empty-state py-4">
+          <p class="text-muted small mb-2">No habit logs recorded yet.</p>
+          {% if profile_user.role == 'STUDENT' %}
+            <a href="{% url 'log_create' %}" class="btn btn-eq-primary btn-sm px-3">Log First Habit</a>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
 {% endblock %}
