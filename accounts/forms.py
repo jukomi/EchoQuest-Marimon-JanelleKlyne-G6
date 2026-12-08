@@ -2,7 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 from django import forms
 from django.contrib.auth import authenticate
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 from django.contrib.auth.password_validation import validate_password
 from django.db.models import Sum, Q
 from django.utils import timezone
@@ -99,6 +99,14 @@ class LoginForm(AuthenticationForm):
         self.user_cache.locked_until = None
         self.user_cache.save(update_fields=['failed_login_count', 'locked_until'])
         return self.cleaned_data
+
+
+class CustomPasswordChangeForm(StyledFormMixin, PasswordChangeForm):
+    """BR-02: Enforces password policy and hashing when changing passwords."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.style_fields()
 
 
 class ProfileForm(StyledFormMixin, forms.ModelForm):

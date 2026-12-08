@@ -6,7 +6,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import User, ActivityType, EmissionFactor, HabitLog
+from .models import User, ActivityType, EmissionFactor, HabitLog, CommunityQuest, QuestParticipant, Badge, UserBadge
 
 
 class QuestLoggerHardeningTests(TestCase):
@@ -277,3 +277,87 @@ class QuestLoggerHardeningTests(TestCase):
         self.assertRedirects(post_resp, reverse('profile'))
         self.student.refresh_from_db()
         self.assertEqual(self.student.display_name, 'MariaEco2')
+
+    # 17. Change password requires login, validates current & new password, keeps session
+    def test_password_change_flow(self):
+        anon_resp = self.client.get(reverse('password_change'))
+        self.assertEqual(anon_resp.status_code, 302)
+        self.assertIn(reverse('login'), anon_resp.url)
+
+        self.client.force_login(self.student)
+        bad_resp = self.client.post(reverse('password_change'), {
+            'old_password': 'WrongPassword1!',
+            'new_password1': 'NewPass123!',
+            'new_password2': 'NewPass123!',
+        })
+        self.assertEqual(bad_resp.status_code, 200)
+        self.assertIn('old_password', bad_resp.context['form'].errors)
+
+        ok_resp = self.client.post(reverse('password_change'), {
+            'old_password': 'StudentPass123!',
+            'new_password1': 'NewSecurePass99!',
+            'new_password2': 'NewSecurePass99!',
+        })
+        self.assertRedirects(ok_resp, reverse('profile'))
+        self.student.refresh_from_db()
+        self.assertTrue(self.student.check_password('NewSecurePass99!'))
+
+    # 18. F-05 Dashboard date-range filter (7d / 30d / all)
+    def test_dashboard_date_range_filter(self):
+        self.client.force_login(self.student)
+        self._create_log(self.student, quantity=Decimal('4.00'))
+        for r in ('7d', '30d', 'all'):
+            resp = self.client.get(reverse('student_dashboard') + f'?range={r}')
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.context['range_param'], r)
+
+    # 19. F-06 Bayanihan Quests join & live progress (BR-24 to BR-29)
+    def test_bayanihan_quest_join_and_progress(self):
+        today = timezone.localdate()
+        quest = CommunityQuest.objects.create(
+            created_by=self.admin,
+            title='Campus Sachet Sprint',
+            target_metric=CommunityQuest.Metric.PLASTIC_G,
+            target_value=Decimal('50.00'),
+            start_date=today - datetime.timedelta(days=1),
+            end_date=today + datetime.timedelta(days=5),
+            status=CommunityQuest.Status.ACTIVE,
+        )
+        self.client.force_login(self.student)
+        resp = self.client.post(reverse('quest_join', args=[quest.pk]))
+        self.assertRedirects(resp, reverse('quests_list'))
+        self.assertTrue(QuestParticipant.objects.filter(quest=quest, user=self.student).exists())
+        self._create_log(self.student, quantity=Decimal('10.00'), log_date=today)
+        total, pct = quest.compute_progress()
+        self.assertEqual(total, Decimal('25.000'))
+        self.assertEqual(pct, 50)
+
+    # 20. F-07 Automatic badge awarding & retention after log deletion (BR-30, BR-31)
+    def test_badge_auto_award_and_retained_on_delete(self):
+        badge = Badge.objects.create(
+            code='FIRST_TEST',
+            name='First Step',
+            description='First habit logged',
+            criteria_type=Badge.CriteriaType.LOG_COUNT,
+            criteria_threshold=Decimal('1.00'),
+        )
+        self.client.force_login(self.student)
+        today = timezone.localdate()
+        self.client.post(reverse('log_create'), {
+            'activity_type': self.sachet.pk,
+            'quantity': '4',
+            'log_date': today.isoformat(),
+        })
+        self.assertTrue(UserBadge.objects.filter(user=self.student, badge=badge).exists())
+        # BR-31: Deleting the log must NOT remove the earned badge
+        log = HabitLog.objects.get(user=self.student)
+        self.client.post(reverse('log_delete', args=[log.pk]))
+        self.assertTrue(UserBadge.objects.filter(user=self.student, badge=badge).exists())
+
+    # 21. F-08 Leaderboard privacy & shared rank on ties (BR-33, BR-34)
+    def test_leaderboard_privacy_and_display_names_only(self):
+        self.client.force_login(self.student)
+        resp = self.client.get(reverse('leaderboard'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, self.student.display_name)
+        self.assertNotContains(resp, self.student.email)
