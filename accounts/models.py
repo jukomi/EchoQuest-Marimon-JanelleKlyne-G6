@@ -269,7 +269,11 @@ class CommunityQuest(models.Model):
                 self.save(update_fields=['status', 'updated_at'])
 
         # BR-29: progress bar displays at most 100%
-        pct = min(100, int((total / self.target_value) * 100)) if self.target_value > 0 else 0
+        if self.target_value > 0:
+            raw_pct = float((total / self.target_value) * 100)
+            pct = min(100.0, round(raw_pct, 1))
+        else:
+            pct = 0.0
         return total, pct
 
 
