@@ -137,5 +137,16 @@
       }
     });
   });
+
+  var regForm = document.querySelector('.eq-auth-form-pane form');
+  if (regForm) {
+    regForm.addEventListener('submit', function () {
+      var submitBtn = regForm.querySelector('button[type="submit"]');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Creating account...';
+      }
+    });
+  }
 </script>
 {% endblock %}
