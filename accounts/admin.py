@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import User, ActivityType, EmissionFactor, HabitLog
+from .models import User, ActivityType, EmissionFactor, HabitLog, CommunityQuest, QuestParticipant, Badge, UserBadge
 
 
 @admin.register(User)
@@ -39,3 +39,29 @@ class HabitLogAdmin(admin.ModelAdmin):
     list_display = ('user', 'activity_type', 'quantity', 'log_date', 'co2_saved_kg', 'plastic_saved_g', 'created_at')
     list_filter = ('activity_type', 'log_date')
     search_fields = ('user__display_name', 'user__email', 'notes')
+
+
+@admin.register(CommunityQuest)
+class CommunityQuestAdmin(admin.ModelAdmin):
+    list_display = ('title', 'target_metric', 'target_value', 'start_date', 'end_date', 'status')
+    list_filter = ('status', 'target_metric')
+    search_fields = ('title',)
+
+
+@admin.register(QuestParticipant)
+class QuestParticipantAdmin(admin.ModelAdmin):
+    list_display = ('quest', 'user', 'joined_at')
+    list_filter = ('quest',)
+
+
+@admin.register(Badge)
+class BadgeAdmin(admin.ModelAdmin):
+    list_display = ('name', 'code', 'criteria_type', 'criteria_threshold', 'is_active')
+    list_filter = ('criteria_type', 'is_active')
+    search_fields = ('name', 'code')
+
+
+@admin.register(UserBadge)
+class UserBadgeAdmin(admin.ModelAdmin):
+    list_display = ('user', 'badge', 'awarded_at')
+    list_filter = ('badge',)
