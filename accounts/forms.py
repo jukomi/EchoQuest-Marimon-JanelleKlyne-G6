@@ -18,6 +18,8 @@ class StyledFormMixin:
         for f in self.fields.values():
             if isinstance(f.widget, forms.CheckboxInput):
                 f.widget.attrs['class'] = 'form-check-input'
+            elif isinstance(f.widget, forms.Select):
+                f.widget.attrs['class'] = 'form-select'
             else:
                 f.widget.attrs['class'] = 'form-control'
 
