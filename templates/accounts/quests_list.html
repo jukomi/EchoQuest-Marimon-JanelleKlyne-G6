@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}Bayanihan Quests – EchoQuest{% endblock %}
+{% block content %}
+<div class="eq-page-header">
+  <div>
+    <div class="eq-page-eyebrow">Campus Challenges</div>
+    <h2 class="eq-page-title">Bayanihan Community Quests</h2>
+    <p class="text-muted small mb-0">Join active CIT-U challenges and combine your qualifying logs toward shared campus goals.</p>
+  </div>
+  {% if user.role == 'STUDENT' %}
+    <a href="{% url 'log_create' %}" class="btn btn-eq-primary px-3">
+      <i class="bi bi-plus-lg me-1"></i>Log Habit
+    </a>
+  {% endif %}
+</div>
+
+{% if quest_cards %}
+  <div class="row g-3 mb-5">
+    {% for item in quest_cards %}
+      <div class="col-md-6">
+        <div class="eq-stat-card d-flex flex-column justify-content-between">
+          <div>
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+              <span class="eq-pill {% if item.quest.status == 'ACTIVE' %}eq-pill-sachet{% else %}eq-pill-transport{% endif %}">
+                {{ item.quest.get_status_display }}
+              </span>
+              <span class="small text-muted">
+                <i class="bi bi-people me-1"></i>{{ item.participant_count }} participant{{ item.participant_count|pluralize }}
+              </span>
+            </div>
+
+            <h5 class="fw-bold mb-1">{{ item.quest.title }}</h5>
+            {% if item.quest.description %}
+              <p class="text-muted small mb-3">{{ item.quest.description }}</p>
+            {% endif %}
+
+            <div class="d-flex justify-content-between small mb-1">
+              <span class="fw-semibold">
+                {% if item.quest.target_metric == 'PLASTIC_G' %}
+                  {{ item.current_total|floatformat:1 }} g / {{ item.quest.target_value|floatformat:0 }} g plastic
+                {% else %}
+                  {{ item.current_total|floatformat:2 }} kg / {{ item.quest.target_value|floatformat:1 }} kg CO₂
+                {% endif %}
+              </span>
+              <span class="eq-metric-pos">{{ item.pct }}%</span>
+            </div>
+
+            <div class="progress mb-3" style="height: 8px; background-color: var(--eq-border);">
+              <div class="progress-bar" role="progressbar" style="width: {{ item.pct }}%; background-color: var(--eq-primary);" aria-valuenow="{{ item.pct }}" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+            <span class="small text-muted">
+              <i class="bi bi-calendar3 me-1"></i>{{ item.quest.start_date|date:"M d" }} – {{ item.quest.end_date|date:"M d, Y" }}
+            </span>
+            {% if user.role == 'STUDENT' %}
+              {% if item.is_joined %}
+                <span class="small fw-semibold eq-metric-pos"><i class="bi bi-check2-circle me-1"></i>Joined</span>
+              {% elif item.quest.status == 'ACTIVE' %}
+                <form method="post" action="{% url 'quest_join' item.quest.pk %}" class="d-inline">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-eq-primary btn-sm px-3">Join Quest</button>
+                </form>
+              {% else %}
+                <span class="small text-muted">Closed</span>
+              {% endif %}
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="eq-panel">
+    <div class="eq-empty-state">
+      <div class="eq-empty-icon"><i class="bi bi-flag"></i></div>
+      <h6 class="fw-semibold mb-1">No active Bayanihan Quests yet</h6>
+      <p class="text-muted small mb-0">Campus challenges created by administrators will appear here.</p>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

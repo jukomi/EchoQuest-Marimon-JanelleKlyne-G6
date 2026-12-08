@@ -3,22 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>500 Server Error - EchoQuest</title>
+  <title>500 Server Error – EchoQuest</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f6f7f8; color: #0f172a; font-family: system-ui, -apple-system, sans-serif; }
+    .eq-500-card { background: #fff; border-radius: 14px; box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06); padding: 3rem; }
+    .btn-eq { background: #283618; color: #fff; border: none; border-radius: 8px; padding: 0.6rem 1.4rem; text-decoration: none; font-weight: 600; display: inline-block; }
+  </style>
 </head>
-<body class="bg-light">
+<body>
   <div class="container my-5">
     <div class="row justify-content-center">
-      <div class="col-md-7 text-center">
-        <div class="card shadow-sm border-0 p-5">
-          <h1 class="display-4 fw-bold text-warning mb-2">500</h1>
-          <h3 class="mb-3">Something Went Wrong</h3>
-          <p class="text-muted mb-4">
+      <div class="col-md-7 col-lg-6 text-center">
+        <div class="eq-500-card">
+          <h1 class="display-4 fw-bold mb-2" style="color: #283618;">500</h1>
+          <h3 class="fw-bold mb-2">Something Went Wrong</h3>
+          <p class="text-muted small mb-4">
             EchoQuest ran into an unexpected error while processing your request. Please try again shortly.
           </p>
-          <div>
-            <a href="/" class="btn btn-success px-4">Return Home</a>
-          </div>
+          <a href="/" class="btn-eq">Return Home</a>
         </div>
       </div>
     </div>
