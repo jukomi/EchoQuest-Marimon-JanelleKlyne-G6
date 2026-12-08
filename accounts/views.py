@@ -3,7 +3,7 @@ from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Sum, Count, Value, DecimalField
 from django.db.models.functions import Coalesce
 from django.shortcuts import render, redirect, get_object_or_404
@@ -25,10 +25,13 @@ def register_view(request):
     form = RegisterForm(request.POST or None)
     if request.method == 'POST':
         if form.is_valid():
-            with transaction.atomic():
-                form.save()
-            messages.success(request, 'Account created! You can now log in.')
-            return redirect('login')
+            try:
+                with transaction.atomic():
+                    form.save()
+                messages.success(request, 'Account created! You can now log in.')
+                return redirect('login')
+            except IntegrityError:
+                form.add_error('email', 'This email is already registered.')
         messages.error(request, 'Please fix the errors below.')
     return render(request, 'accounts/register.html', {'form': form})
 
